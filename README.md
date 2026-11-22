@@ -9,4 +9,6 @@
 
 [Парадокс дней рождения](birthday.html)
 
+[Лабиринт со стенками](https://lapkin25.github.io/maze_algo/)
+
 [Конспекты](https://lapkin25.github.io/test-abstracts)
