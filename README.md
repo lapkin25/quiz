@@ -5,6 +5,8 @@
 [Пиратский квиз](pirate_demo.html)
 - [Для ведущего](pirate.html)
 
+[Темы](elka-zadaniy.html)
+
 [Темы](graph.html)
 
 [Парадокс дней рождения](birthday.html)
