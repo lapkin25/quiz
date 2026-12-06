@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Дерево Пифагора</title>
+<style>
+  body{font-family:"Segoe UI",Arial,sans-serif;background:#f0f0f0;margin:0;padding:12px}
+  .panel{display:flex;gap:22px;align-items:flex-end;flex-wrap:wrap;background:#fff;
+         border:1px solid #ccc;border-radius:6px;padding:10px 16px;margin-bottom:10px}
+  .field{display:flex;flex-direction:column;gap:3px}
+  .field span{font-size:13px;color:#333}
+  select,input[type=number],button{font-size:13px;padding:4px 8px;border:1px solid #aaa;border-radius:4px}
+  .check{display:flex;align-items:center;gap:5px;font-size:13px;color:#333;padding-bottom:6px}
+  button{background:#eee;cursor:pointer}
+  button:hover{background:#d9e8ff}
+  button:disabled{opacity:.5;cursor:default}
+  #status{font-size:12px;color:#666;padding-bottom:6px}
+  canvas{background:#fff;border:1px solid #bbb;display:block}
+</style>
+</head>
+<body>
+  <div class="panel">
+    <div class="field"><span>Фигуры:</span>
+      <select id="fillMode">
+        <option value="solid">Закрашенные</option>
+        <option value="outline">Контурные</option>
+      </select>
+    </div>
+    <div class="field"><span>Вид дерева:</span>
+      <select id="treeKind">
+        <option value="classic">Обычное</option>
+        <option value="left">Наклонное влево</option>
+        <option value="right">Наклонное вправо</option>
+        <option value="random">Случайное</option>
+      </select>
+    </div>
+    <div class="field"><span>Шагов:</span>
+      <input type="number" id="steps" value="8" min="1" max="12">
+    </div>
+    <label class="check"><input type="checkbox" id="anim"> Показать процесс</label>
+    <button id="drawBtn">Нарисовать</button>
+    <span id="status"></span>
+  </div>
+  <canvas id="cv" width="900" height="560"></canvas>
+
+<script>
+"use strict";
+const cv = document.getElementById("cv");
+const ctx = cv.getContext("2d");
+const W = cv.width, H = cv.height;
+const btn = document.getElementById("drawBtn");
+const statusEl = document.getElementById("status");
+
+let squares = [];      // {pts:[[x,y]...], level, hue}
+let animTimer = null;
+
+// Отрисовка одного квадрата (координаты математические, y вверх)
+function drawSquare(sq, fillMode){
+  const p = sq.pts;
+  ctx.beginPath();
+  ctx.moveTo(p[0][0], p[0][1]);
+  for (let i = 1; i < 4; i++) ctx.lineTo(p[i][0], p[i][1]);
+  ctx.closePath();
+  if (fillMode === "solid"){
+    ctx.fillStyle = sq.fill;
+    ctx.fill();
+    ctx.strokeStyle = "rgba(0,0,0,0.0)";
+    ctx.lineWidth = 0.6;
+    ctx.stroke();
+  } else {
+    ctx.strokeStyle = "#111111";
+    ctx.lineWidth = 0.05;
+    ctx.stroke();
+  }
+}
+
+function randomColor(){
+  const h = Math.floor(Math.random()*360);
+  const s = 55 + Math.random()*40;
+  const l = 38 + Math.random()*35;
+  return "hsl(" + h + "," + s + "%," + l + "%)";
+}
+
+// Строим дерево: базовый квадрат A(0,0) B(1,0) C(1,1) D(0,1)
+// mode: число r в (0,1) — где основание высоты на верхней стороне; null — случайно
+function build(depth, mode){
+  squares = [];
+  function rec(a,b,c,d, level){
+    squares.push({pts:[a,b,c,d], level: level, fill: randomColor()});
+    if (level >= depth) return;
+    const r = (mode === null) ? 0.2 + 0.6*Math.random() : mode;
+    // верхняя сторона дерева — DC
+    const vx = c[0]-d[0], vy = c[1]-d[1];
+    const L = Math.hypot(vx, vy);
+    const sx = d[0] + r*vx, sy = d[1] + r*vy;          // основание высоты
+    const h = Math.sqrt(r*(1-r)) * L;                  // высота треугольника
+    const nx = -vy/L, ny = vx/L;                       // нормаль наружу (вверх)
+    const p = [sx + nx*h, sy + ny*h];                  // вершина
+    // квадрат на DP: нормаль (-dy,dx) от вектора D->P
+    function sq(u, v){
+      const ux = v[0]-u[0], uy = v[1]-u[1];
+      const n = [-uy, ux];
+      return [u, v, [v[0]+n[0], v[1]+n[1]], [u[0]+n[0], u[1]+n[1]]];
+    }
+    rec(sq(d, p)[0], sq(d, p)[1], sq(d, p)[2], sq(d, p)[3], level+1);
+    rec(sq(p, c)[0], sq(p, c)[1], sq(p, c)[2], sq(p, c)[3], level+1);
+  }
+  rec([0,0],[1,0],[1,1],[0,1], 1);
+}
+
+// Вписать bbox дерева в холк
+function fitAndDraw(uptoLevel){
+  if (!squares.length) return;
+  let minX=1e9,minY=1e9,maxX=-1e9,maxY=-1e9;
+  for (const s of squares){
+    for (const [x,y] of s.pts){
+      if (x<minX)minX=x; if (x>maxX)maxX=x;
+      if (y<minY)minY=y; if (y>maxY)maxY=y;
+    }
+  }
+  const w = maxX-minX || 1, hh = maxY-minY || 1;
+  const scale = Math.min((W-40)/w, (H-40)/hh);
+  const ox = (W - scale*w)/2 - scale*minX;
+  const oy = (H - scale*hh)/2 + scale*maxY;  // y' = oy - scale*y (переворот оси)
+  const fillMode = document.getElementById("fillMode").value;
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.clearRect(0,0,W,H);
+  ctx.setTransform(scale,0,0,-scale,ox,oy);
+  const lim = (uptoLevel === undefined) ? Infinity : uptoLevel;
+  for (const s of squares)
+    if (s.level <= lim) drawSquare(s, fillMode);
+  ctx.setTransform(1,0,0,1,0,0);
+}
+
+function draw(){
+  if (animTimer){ clearInterval(animTimer); animTimer = null; }
+  let depth = parseInt(document.getElementById("steps").value, 10);
+  if (isNaN(depth)) depth = 8;
+  depth = Math.max(1, Math.min(12, depth));
+  document.getElementById("steps").value = depth;
+
+  const kind = document.getElementById("treeKind").value;
+  const mode = {classic:0.5, left:0.35, right:0.65, random:null}[kind];
+
+  build(depth, mode);
+  const total = squares.length;
+
+  if (document.getElementById("anim").checked){
+    btn.disabled = true;
+    let level = 1;
+    fitAndDraw(level);
+    statusEl.textContent = "Уровень " + level + " из " + depth + " (фигур: " + total + ")";
+    animTimer = setInterval(function(){
+      level++;
+      if (level > depth){
+        clearInterval(animTimer); animTimer = null;
+        btn.disabled = false;
+        statusEl.textContent = "Готово: " + total + " фигур";
+        return;
+      }
+      fitAndDraw(level);
+      statusEl.textContent = "Уровень " + level + " из " + depth + " (фигур: " + total + ")";
+    }, 220);
+  } else {
+    fitAndDraw();
+    statusEl.textContent = "Фигур: " + total;
+  }
+}
+
+btn.addEventListener("click", draw);
+draw(); // стартовая картинка как в задании по умолчанию
+</script>
+</body>
+</html>

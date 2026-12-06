@@ -11,6 +11,8 @@
 
 [Парадокс дней рождения](birthday.html)
 
+[Дерево Пифагора](derevo-pifagora.html)
+
 [Лабиринт со стенками](https://lapkin25.github.io/maze_algo/)
 
 [Конспекты](https://lapkin25.github.io/test-abstracts)
