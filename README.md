@@ -5,7 +5,7 @@
 [Пиратский квиз](pirate_demo.html)
 - [Для ведущего](pirate.html)
 
-[Темы](elka-zadaniy.html)
+[Ёлка заданий](elka-zadaniy.html)
 
 [Темы](graph.html)
 
